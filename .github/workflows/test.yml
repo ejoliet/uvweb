@@ -1,0 +1,20 @@
+name: Test UVWeb
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['README.md', 'docs/CNAME']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+      - run: uv run --no-project python -m unittest discover -s tests -v
+      - run: uv run --no-project --with playwright playwright install chromium
+      - run: uv run --no-project --with playwright python tests/browser.py
