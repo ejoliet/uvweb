@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en" data-local="false">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>UVWeb · GitHub project launcher</title>
+<link rel="stylesheet" href="./style.css">
+<script type="module" src="./app.js"></script>
+</head>
+<body>
+<header><nav>
+<a class="brand" href="./"><svg width="36" height="32" viewBox="0 0 36 32" fill="none" aria-hidden="true"><path d="M4 6v11a8 8 0 0 0 15 4l9-16" stroke="#3056f3" stroke-width="6"/><path d="m14 5 9 17q3 6 6 0l5-10" stroke="#779cff" stroke-width="5"/></svg>UVWeb</a>
+<button id="home" class="active">Launcher</button><button id="saved">Starred</button>
+<div class="spacer"></div>
+<button id="local" class="outline"><i data-icon="terminal"></i><span>Local helper</span></button>
+<a class="github" aria-label="UVWeb on GitHub" href="https://github.com/ejoliet/uvweb" target="_blank" rel="noopener"><svg width="23" height="23" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5a12 12 0 0 0-3.79 23.39c.6.11.82-.26.82-.58v-2.23c-3.34.73-4.04-1.42-4.04-1.42-.55-1.4-1.34-1.77-1.34-1.77-1.09-.74.08-.73.08-.73 1.2.08 1.84 1.24 1.84 1.24 1.07 1.84 2.81 1.31 3.5 1 .11-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.94 0-1.31.47-2.39 1.24-3.23-.12-.31-.54-1.53.12-3.19 0 0 1.01-.32 3.3 1.23a11.4 11.4 0 0 1 6 0c2.29-1.55 3.3-1.23 3.3-1.23.66 1.66.24 2.88.12 3.19.77.84 1.24 1.92 1.24 3.23 0 4.62-2.81 5.63-5.48 5.93.43.38.81 1.11.81 2.24v3.29c0 .32.22.69.83.58A12 12 0 0 0 12 .5"/></svg></a>
+</nav></header>
+<main>
+<div id="launcher">
+<section class="hero">
+<div id="wave" aria-hidden="true"></div>
+<div class="mode"><i data-icon="globe"></i><span id="mode">Browser mode</span></div>
+<h1>Preview a GitHub project</h1>
+<p id="lead">Paste a public repository, branch or folder URL to run a static site.</p>
+<form id="launch">
+<div class="search"><i data-icon="link"></i><input id="url" aria-label="GitHub URL" placeholder="https://github.com/owner/repository" required autocomplete="off" autocapitalize="off" spellcheck="false"><button class="primary" id="run"><i data-icon="play"></i>Run<span> preview</span></button></div>
+<div class="settings"><button type="button" id="options" aria-expanded="false"><i data-icon="sliders"></i>Branch &amp; folder <i data-icon="down"></i></button><button type="button" id="example">Try Instant Dataset <i data-icon="arrow"></i></button></div>
+<div id="advanced" hidden>
+<label>Branch, tag or commit<input id="ref" list="refs" placeholder="Auto-detect" autocomplete="off" spellcheck="false"></label><datalist id="refs"></datalist>
+<label>Site folder<input id="folder" placeholder="Auto-detect" list="dirs" autocomplete="off" spellcheck="false"></label><datalist id="dirs"></datalist>
+<button id="discover" class="outline" type="button">Find branches</button>
+<label hidden id="offline"><input id="cached" type="checkbox"> Use cache</label>
+</div>
+</form>
+</section>
+<div id="message" role="status"></div>
+<div id="choices"></div>
+</div>
+<section id="stage" hidden>
+<div class="row"><h2>Preview</h2><div class="spacer"></div>
+<div class="sizes"><button data-size="100%" class="selected" title="Desktop"><i data-icon="desktop"></i></button><button data-size="768px" title="Tablet"><i data-icon="tablet"></i></button><button data-size="390px" title="Phone"><i data-icon="phone"></i></button></div>
+<button id="compare" class="outline">Compare</button><button id="close" title="Stop all previews"><i data-icon="close"></i></button></div>
+<div id="panes"></div>
+</section>
+<section id="history" hidden><div class="row"><h2 id="listTitle">Recent projects</h2><button id="clear">Clear recent</button></div><div id="list"></div></section>
+<section id="samples"><div class="row"><h2>Example projects</h2><span class="quiet">Launch with one click</span></div><div id="cards"></div></section>
+<footer><span>UVWeb / v0.1.0</span><span class="spacer"></span><a href="https://github.com/ejoliet/uvweb#readme" target="_blank" rel="noopener">Documentation <i data-icon="external"></i></a></footer>
+</main>
+<dialog id="help"><div class="row"><h2>Local helper</h2><button title="Close" id="dismiss"><i data-icon="close"></i></button></div>
+<p>Use Git credentials for private repositories and run service workers on separate local ports. Run this in Terminal with Git and uv installed.</p>
+<button class="command" id="copy"><code id="cmd"></code><i data-icon="copy"></i></button>
+<p id="copied">Click the command to copy. Press Ctrl-C in Terminal to stop.</p>
+<a id="handoff" class="primary" href="http://127.0.0.1:8787/" target="_blank" rel="noopener">Open local dashboard <i data-icon="external"></i></a>
+</dialog>
+</body></html>

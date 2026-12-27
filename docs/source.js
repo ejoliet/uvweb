@@ -1,0 +1,93 @@
+export const local = document.documentElement.dataset.local === 'true'
+const encodePath = s => s.split('/').map(encodeURIComponent).join('/')
+export function parse(input) {
+  const url = new URL(/^https?:/i.test(input) ? input : 'https://github.com/' + input)
+  const [, owner, repo, kind, ...parts] = url.pathname.replace(/\/+$/, '').split('/')
+  const slug = owner + '/' + (repo || '').replace(/\.git$/, '')
+  if(url.origin !== 'https://github.com' || url.username || url.password ||
+     !/^[\w-]+\/[\w.-]+$/.test(slug) || (kind && !['tree','blob'].includes(kind)))
+    throw Error('Use owner/repo or a GitHub repository, tree or index.html URL.')
+  if(kind==='blob' && parts.pop()!=='index.html') throw Error('Choose an index.html file or a folder.')
+  return {slug, tail:parts.map(decodeURIComponent).join('/')}
+}
+
+export async function api(body){
+  const response = await fetch('/api',{method:'POST', headers:{'X-UVWeb':'1','Content-Type':'application/json'}, body:JSON.stringify(body)})
+  const data = await response.json()
+  if(!response.ok) throw Error(data.error || 'Helper request failed.')
+  return data
+}
+
+async function github(slug, route){
+  const res = await fetch('https://api.github.com/repos/'+slug+route,{cache:'no-store'})
+  if(!res.ok) throw Error(res.status===403 || res.status===429 ?
+    'GitHub limited browser requests. Try the local helper.' :
+    'GitHub could not load this repository or ref. For private projects use the local helper.')
+  return res.json()
+}
+export async function refs(slug){
+  if(local) return api({action:'refs',slug})
+  const [repo,heads,tags] = await Promise.all(['','/branches?per_page=100','/tags?per_page=100'].map(route=>github(slug,route)))
+  return {default:repo.default_branch,names:[...heads,...tags].map(r=>r.name)}
+}
+
+export async function resolve(input, ref, path, cached=false){
+  const {slug,tail} = parse(input)
+  if(!ref && tail && /^[a-f0-9]{40}(\/|$)/i.test(tail)) ref=tail.split('/')[0]
+  if(!ref){
+    if(cached) throw Error('Enter the cached branch or commit in Branch & folder.')
+    const info = await refs(slug)
+    ref = tail ? info.names.filter(n=>tail===n || tail.startsWith(n+'/')).sort((a,b)=>b.length-a.length)[0] : info.default
+    if(!ref) throw Error('Branch not listed. Enter the exact ref and folder under Branch & folder.')
+  }
+  if(!path && tail.startsWith(ref+'/')) path=tail.slice(ref.length+1)
+  path=path.replace(/^\/+|\/+$/g,'')
+  if(path.split('/').includes('..')) throw Error('Choose a folder inside the repository.')
+  return {slug,ref,path,cached}
+}
+
+// Runs only inside the opaque-origin sandbox. Module workers need a same-origin
+// entry point. A blob imports the original module so import.meta.url still works.
+function bridge(){
+  const send = message => parent.postMessage({uvweb:String(message).slice(0,500)},'*')
+  addEventListener('error',e=>send(e.message || 'Could not load '+(e.target.src||e.target.href)),true)
+  addEventListener('unhandledrejection',e=>send(e.reason))
+  const original=console.error
+  console.error=(...args)=>{send(args.join(' ')); original.apply(console,args)}
+  const request=window.fetch.bind(window)
+  window.fetch=async(...args)=>{
+    const res=await request(...args)
+    send(res.status+' '+res.url.split('?')[0])
+    return res
+  }
+  window.Worker=class extends Worker{
+    constructor(src,opts){
+      const target = new URL(src,document.baseURI)
+      if(!/^https?:$/.test(target.protocol)){super(src,opts);return}
+      const url=JSON.stringify(target.href)
+      const code=opts?.type==='module'?'import '+url:'importScripts('+url+')'
+      super(URL.createObjectURL(new Blob([code],{type:'text/javascript'})),opts)
+      this.addEventListener('error',e=>send(e.message||'Worker failed to load'))
+    }
+  }
+}
+
+export async function prepare(project){
+  if(local) return api(project)
+  const {slug,ref,path} = project
+  const sha = /^[a-f0-9]{40}$/i.test(ref) ? ref : (await github(slug,'/commits/'+encodeURIComponent(ref))).sha
+  const sub = path ? encodePath(path)+'/' : ''
+  const root = slug+'/'+sha+'/'+sub
+  const response = await fetch('https://raw.githubusercontent.com/'+root+'index.html')
+  if(response.status===404){
+    const tree=await github(slug,'/git/trees/'+sha+'?recursive=1')
+    const dirs=tree.tree.filter(f=>f.type==='blob' && /(^|\/)index\.html$/.test(f.path)).map(f=>f.path.slice(0,-10).replace(/\/$/,''))
+    if(!dirs.length) throw Error('No index.html found. Choose a branch with a built static site.')
+    return {dirs}
+  }
+  if(!response.ok) throw Error('Could not read index.html ('+response.status+').')
+  const base='https://cdn.jsdelivr.net/gh/'+slug+'@'+sha+'/'+sub
+  const html=await response.text()
+  const start='<base href="'+base+'"><script>('+bridge.toString()+')()</script>'
+  return {sha,html:'<!doctype html>'+start+html.replace(/<!doctype[^>]*>/i,'')}
+}

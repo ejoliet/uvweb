@@ -1,0 +1,72 @@
+"""Run the installed tool against a live public branch and a browser-only static host."""
+import json
+import subprocess
+import threading
+from functools import partial
+from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
+from playwright.sync_api import sync_playwright, expect
+
+TARGET = "https://github.com/ejoliet/playground/tree/instant-dataset/instant-dataset"
+
+
+def exercise(browser, url, local):
+    page = browser.new_page()
+    page.on("pageerror", lambda err: print("Page error", err))
+    page.on("console", lambda msg: print("Browser", msg.text[:300]) if msg.type == "error" else None)
+    page.goto(url)
+    page.locator("#url").fill(TARGET)
+    page.locator("#run").click()
+    try:
+        expect(page.locator("iframe")).to_have_count(1, timeout=90000)
+        frame = page.frame_locator("iframe")
+        if local:
+            address = page.locator("iframe").get_attribute("src")
+            assert address.startswith("http://127.0.0.1:")
+            assert page.request.get(address+"vendor/sqlite3.wasm").headers["content-type"]=="application/wasm"
+            assert page.request.get(address+".git/config").status==404
+            assert page.request.post(url+"api", data={}).status==403
+            page.goto(address)
+            frame = page
+        frame.locator("#example").click(timeout=30000)
+        rows = frame.locator("#grid tbody tr")
+        expect(rows).to_have_count(12, timeout=60000)
+        frame.locator("#facet").select_option("site")
+        frame.locator("#buckets button").filter(has_text="Palomar").click()
+        expect(rows).to_have_count(5)
+        print("PASS", "local" if local else "browser", "12 example rows, 5 at Palomar", flush=True)
+        if local:
+            expect(page.locator("#api")).to_be_visible()
+            response = page.eval_on_selector("#api", "async link => (await fetch(link.href)).json()")
+            assert len(response["rows"])==5
+            print("PASS service worker JSON", flush=True)
+        frame.locator("#sqlTab").click()
+        frame.locator("#sql").fill("select count(*) as total from data")
+        frame.locator("#sqlForm button").click()
+        expect(frame.locator("#grid tbody td")).to_have_text("12")
+        print("PASS SQL count", flush=True)
+    except Exception:
+        print(page.locator("body").inner_text()[:1100])
+        for f in page.frames[1:]:
+            print(f.locator("body").inner_text(timeout=2000)[:500])
+        raise
+    finally:
+        page.close()
+
+
+if __name__ == "__main__":
+    server = ThreadingHTTPServer(("127.0.0.1",0), partial(SimpleHTTPRequestHandler,directory="docs"))
+    threading.Thread(target=server.serve_forever,daemon=True).start()
+    with sync_playwright() as driver:
+        browser = driver.chromium.launch()
+        tool = subprocess.Popen(["uvx","--from","git+https://github.com/ejoliet/uvweb","uvweb",
+                                 "--no-open","--port","0"],stdout=subprocess.PIPE,text=True)
+        try:
+            dashboard = tool.stdout.readline().strip()
+            assert dashboard.startswith("http://127.0.0.1:"), dashboard
+            exercise(browser,dashboard,True)
+            exercise(browser,f"http://127.0.0.1:{server.server_port}/",False)
+        finally:
+            tool.terminate()
+            tool.wait(timeout=15)
+            browser.close()
+            server.shutdown()
