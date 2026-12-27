@@ -1,6 +1,7 @@
 """UVWeb: serve tracked static files without checking out or running repository code."""
 import argparse
 import hashlib
+import html
 import json
 import mimetypes
 import os
@@ -127,7 +128,8 @@ class Handler(BaseHTTPRequestHandler):
         if self.server.prefix == "/":
             body = content.read_bytes()
             if name == "index.html":
-                body = body.replace(b'data-local="false"', b'data-local="true"')
+                start = html.escape(self.server.start_url, quote=True)
+                body = body.replace(b'data-local="false"', f'data-local="true" data-start="{start}"'.encode())
         else:
             body = git(self.server.folder, "cat-file", "blob", content)
         mime = MIME.get(Path(name).suffix.lower()) or mimetypes.guess_type(name)[0]
@@ -204,6 +206,7 @@ def main():
     except (OSError, OverflowError) as exc:
         parser.error(f"{exc}. Try --port 0 for a free port.")
     server.prefix = "/"
+    server.start_url = args.url or ""
     server.files = {p.name: p for p in WEB.iterdir() if p.is_file() and not p.name.startswith(".")}
     url = f"http://{HOST}:{server.server_port}/"
     if args.url:

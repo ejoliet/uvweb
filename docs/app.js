@@ -197,7 +197,7 @@ if(local){
 }
 $('local').onclick=()=>{
   let input=$('url').value.trim()
-  try{parse(input)}catch{input=''}
+  try{parse(input);if(!input.startsWith('https://github.com/')) input='https://github.com/'+input}catch{input=''}
   $('cmd').textContent=command+(input?' '+("'"+input.replaceAll("'","'\\''")+"'"):'')
   $('handoff').href=(local?location.origin:'http://127.0.0.1:8787')+'/'+(input?'#project='+encodeURIComponent(input):'')
   $('help').showModal()
@@ -251,6 +251,8 @@ const params=new URLSearchParams(location.hash.slice(1))
 const target=params.get('project')||params.get('run')
 if(target){
   $('url').value=target
-  if(params.has('run')&&!local)run()
-  if(local && params.has('run'))notice('Review the GitHub URL and click Run preview to use your local Git credentials.')
+  if(params.has('run')){
+    if(!local || target===document.documentElement.dataset.start)run()
+    else notice('Review the GitHub URL and click Run preview to use your local Git credentials.')
+  }
 }

@@ -65,8 +65,13 @@ function bridge(){
       const target = new URL(src,document.baseURI)
       if(!/^https?:$/.test(target.protocol)){super(src,opts);return}
       const url=JSON.stringify(target.href)
-      const code=opts?.type==='module'?'import '+url:'importScripts('+url+')'
+      const code=opts?.type==='module'?
+        'try { await import('+url+') } catch(e) { postMessage({uvwebWorkerError:String(e)}); throw e }'
+        :'importScripts('+url+')'
       super(URL.createObjectURL(new Blob([code],{type:'text/javascript'})),opts)
+      this.addEventListener('message',e=>{
+        if(e.data?.uvwebWorkerError){e.stopImmediatePropagation();send(e.data.uvwebWorkerError)}
+      })
       this.addEventListener('error',e=>send(e.message||'Worker failed to load'))
     }
   }

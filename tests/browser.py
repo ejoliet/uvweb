@@ -1,5 +1,4 @@
 """Run the installed tool against a live public branch and a browser-only static host."""
-import json
 import subprocess
 import threading
 from functools import partial
@@ -11,6 +10,8 @@ TARGET = "https://github.com/ejoliet/playground/tree/instant-dataset/instant-dat
 
 def exercise(browser, url, local):
     page = browser.new_page()
+    page.on("requestfailed", lambda req: print("Failed request", req.url[:160], req.failure))
+    page.on("response", lambda res: print("Asset", res.status, res.url[:160]) if "jsdelivr" in res.url else None)
     page.on("pageerror", lambda err: print("Page error", err))
     page.on("console", lambda msg: print("Browser", msg.text[:300]) if msg.type == "error" else None)
     page.goto(url)
@@ -29,7 +30,7 @@ def exercise(browser, url, local):
             frame = page
         frame.locator("#example").click(timeout=30000)
         rows = frame.locator("#grid tbody tr")
-        expect(rows).to_have_count(12, timeout=60000)
+        expect(rows).to_have_count(12, timeout=25000)
         frame.locator("#facet").select_option("site")
         frame.locator("#buckets button").filter(has_text="Palomar").click()
         expect(rows).to_have_count(5)
@@ -45,6 +46,7 @@ def exercise(browser, url, local):
         expect(frame.locator("#grid tbody td")).to_have_text("12")
         print("PASS SQL count", flush=True)
     except Exception:
+        print(page.locator("pre").all_text_contents())
         print(page.locator("body").inner_text()[:1100])
         for f in page.frames[1:]:
             print(f.locator("body").inner_text(timeout=2000)[:500])
