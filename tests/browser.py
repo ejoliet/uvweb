@@ -15,7 +15,12 @@ def exercise(browser, url, local):
     page.on("pageerror", lambda err: print("Page error", err))
     page.on("console", lambda msg: print("Browser", msg.text[:300]) if msg.type == "error" else None)
     page.goto(url)
-    page.locator("#url").fill(TARGET)
+    source = TARGET
+    if not local:
+        sha = subprocess.check_output(["git","ls-remote","https://github.com/ejoliet/playground.git",
+                                       "refs/heads/instant-dataset"], text=True).split()[0]
+        source = TARGET.replace("/tree/instant-dataset/", "/tree/"+sha+"/")
+    page.locator("#url").fill(source)
     page.locator("#run").click()
     try:
         expect(page.locator("iframe")).to_have_count(1, timeout=90000)

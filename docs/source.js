@@ -36,7 +36,12 @@ export async function resolve(input, ref, path, cached=false){
   if(!ref && tail && /^[a-f0-9]{40}(\/|$)/i.test(tail)) ref=tail.split('/')[0]
   if(!ref){
     if(cached) throw Error('Enter the cached branch or commit in Branch & folder.')
-    const info = await refs(slug)
+    let info
+    try{info=await refs(slug)}
+    catch(e){
+      if(local || !tail || !e.message.includes('limited')) throw e
+      info={names:[tail.split('/')[0]]}
+    }
     ref = tail ? info.names.filter(n=>tail===n || tail.startsWith(n+'/')).sort((a,b)=>b.length-a.length)[0] : info.default
     if(!ref) throw Error('Branch not listed. Enter the exact ref and folder under Branch & folder.')
   }
@@ -80,7 +85,14 @@ function bridge(){
 export async function prepare(project){
   if(local) return api(project)
   const {slug,ref,path} = project
-  const sha = /^[a-f0-9]{40}$/i.test(ref) ? ref : (await github(slug,'/commits/'+encodeURIComponent(ref))).sha
+  let sha=ref
+  if(!/^[a-f0-9]{40}$/i.test(ref)){
+    try{sha=(await github(slug,'/commits/'+encodeURIComponent(ref))).sha}
+    catch(e){
+      if(!e.message.includes('limited') || !/^[a-z0-9_.-]+$/i.test(ref))throw e
+      // Fall back to the named branch when GitHub's anonymous API quota is exhausted.
+    }
+  }
   const sub = path ? encodePath(path)+'/' : ''
   const root = slug+'/'+sha+'/'+sub
   const response = await fetch('https://raw.githubusercontent.com/'+root+'index.html')
