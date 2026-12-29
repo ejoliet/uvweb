@@ -2,6 +2,7 @@
 import subprocess
 import threading
 from urllib.request import urlopen
+from urllib.parse import urljoin
 from functools import partial
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from playwright.sync_api import sync_playwright, expect
@@ -21,8 +22,9 @@ def exercise(browser, url, local):
         sha = subprocess.check_output(["git","ls-remote","https://github.com/ejoliet/playground.git",
                                        "refs/heads/instant-dataset"], text=True).split()[0]
         source = TARGET.replace("/tree/instant-dataset/", "/tree/"+sha+"/")
-    page.locator("#url").fill(source)
-    page.locator("#run").click()
+    if "#run=" not in url:
+        page.locator("#url").fill(source)
+        page.locator("#run").click()
     try:
         expect(page.locator("iframe")).to_have_count(1, timeout=90000)
         frame = page.frame_locator("iframe")
@@ -31,7 +33,7 @@ def exercise(browser, url, local):
             assert address.startswith("http://127.0.0.1:")
             assert page.request.get(address+"vendor/sqlite3.wasm").headers["content-type"]=="application/wasm"
             assert page.request.get(address+".git/config").status==404
-            assert page.request.post(url+"api", data={}).status==403
+            assert page.request.post(urljoin(url,"/api"), data={}).status==403
             page.goto(address)
             frame = page
         # The HTML is visible before the deferred module installs its handlers.
@@ -47,7 +49,7 @@ def exercise(browser, url, local):
         frame.locator("#facet").select_option("site")
         frame.locator("#buckets button").filter(has_text="Palomar").click()
         expect(rows).to_have_count(5)
-        print("PASS", "local" if local else "browser", "12 example rows, 5 at Palomar", flush=True)
+        print("PASS", "local" if local else url, "12 example rows, 5 at Palomar", flush=True)
         if local:
             expect(page.locator("#api")).to_be_visible()
             response = page.eval_on_selector("#api", "async link => (await fetch(link.href)).json()")
@@ -77,12 +79,13 @@ if __name__ == "__main__":
     with sync_playwright() as driver:
         browser = driver.chromium.launch()
         tool = subprocess.Popen(["uvx","--from","git+https://github.com/ejoliet/uvweb","uvweb",
-                                 "--no-open","--port","0"],stdout=subprocess.PIPE,text=True)
+                                 TARGET,"--no-open","--port","0"],stdout=subprocess.PIPE,text=True)
         try:
             dashboard = tool.stdout.readline().strip()
             assert dashboard.startswith("http://127.0.0.1:"), dashboard
             exercise(browser,dashboard,True)
             exercise(browser,f"http://127.0.0.1:{server.server_port}/",False)
+            exercise(browser,"https://uvweb.626733.xyz/#run="+TARGET,False)
         finally:
             tool.terminate()
             tool.wait(timeout=15)
