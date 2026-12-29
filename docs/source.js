@@ -51,8 +51,8 @@ export async function resolve(input, ref, path, cached=false){
   return {slug,ref,path,cached}
 }
 
-// Runs only inside the opaque-origin sandbox. Module workers need a same-origin
-// entry point. A blob imports the original module so import.meta.url still works.
+// Use an opaque worker entry inside the sandbox. A static import preserves
+// import.meta.url and queues early messages until the module is evaluated.
 function bridge(){
   const send = message => parent.postMessage({uvweb:String(message).slice(0,500)},'*')
   addEventListener('error',e=>send(e.message || 'Could not load '+(e.target.src||e.target.href)),true)
@@ -70,13 +70,8 @@ function bridge(){
       const target = new URL(src,document.baseURI)
       if(!/^https?:$/.test(target.protocol)){super(src,opts);return}
       const url=JSON.stringify(target.href)
-      const code=opts?.type==='module'?
-        'try { await import('+url+') } catch(e) { postMessage({uvwebWorkerError:String(e)}); throw e }'
-        :'importScripts('+url+')'
-      super(URL.createObjectURL(new Blob([code],{type:'text/javascript'})),opts)
-      this.addEventListener('message',e=>{
-        if(e.data?.uvwebWorkerError){e.stopImmediatePropagation();send(e.data.uvwebWorkerError)}
-      })
+      const code=opts?.type==='module'?'import '+url:'importScripts('+url+')'
+      super('data:text/javascript;charset=utf-8,'+encodeURIComponent(code),opts)
       this.addEventListener('error',e=>send(e.message||'Worker failed to load'))
     }
   }

@@ -1,7 +1,56 @@
 # UVWeb
 
-Preview static GitHub projects from a branch, tag or commit. The browser launcher handles public sites. The optional local helper uses Git credentials and provides separate loopback servers for apps with service workers.
+[Open UVWeb](https://uvweb.626733.xyz/) · [Try Instant Dataset](https://uvweb.626733.xyz/#run=https://github.com/ejoliet/playground/tree/instant-dataset/instant-dataset) · [Test runs](https://github.com/ejoliet/uvweb/actions/workflows/test.yml)
+
+Preview a static GitHub project from a branch, tag or full commit ID. Paste a GitHub tree URL or enter `owner/repo` and select **Branch & folder**. If the folder has no index, UVWeb looks for other directories containing `index.html`.
+
+## Run on your Mac or Linux machine
+
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and Git. Start the dashboard with one command.
 
 ```bash
 uvx --from git+https://github.com/ejoliet/uvweb uvweb
 ```
+
+To launch Instant Dataset directly, pass the GitHub URL.
+
+```bash
+uvx --from git+https://github.com/ejoliet/uvweb uvweb https://github.com/ejoliet/playground/tree/instant-dataset/instant-dataset
+```
+
+Keep Terminal open. The helper opens [the dashboard](http://127.0.0.1:8787/) in your default browser. Use `--port 0` to pick a free port or `--no-open` to print the URL without opening a browser. Press Control-C to stop all previews. Use `uvx --refresh --from git+https://github.com/ejoliet/uvweb uvweb` to refresh the helper.
+
+## Choose a mode
+
+**Browser mode** runs a public project in a sandboxed frame. The browser retrieves the HTML from GitHub and relative assets from jsDelivr. GitHub API quotas, CDN restrictions, root-relative paths, storage, navigation and service workers can affect compatibility. The ref picker lists up to 100 branches and 100 tags. Enter an exact ref and folder manually for larger repositories. When rate limited, simple branch URLs may load by name with cached assets. Use a full commit ID for reproducibility.
+
+**Local mode** fetches a shallow snapshot using your existing Git HTTPS credentials, including configured SSH URL rewrites. For private projects, verify that Git can already read the repository without prompting. Paste private URLs only in the local dashboard. The public website has no access to the helper API. The Local helper button offers a command to copy or a link to open the project on a running dashboard.
+
+The helper serves only tracked regular files beneath the selected directory on a separate loopback port with a random URL prefix. Open the preview in a new tab for service workers. Sites should use relative links. It does not run a build, install project dependencies, follow symlinks, initialize submodules or download Git LFS content. Choose a branch that includes the built site.
+
+## Reuse a project
+
+- Star a card or recent project to keep it in this browser. Dashboard history is scoped to the current origin and port.
+- Refresh checks the branch again. Compare keeps one preview open while you select a second branch or URL. The size controls change viewport width.
+- Copy a launcher link to prefill the URL. The ZIP button downloads the full repository snapshot from GitHub. For a private download, sign in to GitHub in the browser.
+- Select **Use cache** with an explicit ref, or the monitor icon in local history, to reuse the last fetched snapshot. Local Git objects persist under `~/.cache/uvweb` or `UVWEB_CACHE`. Clearing history leaves these files in place. Keep the cache private.
+
+Only run projects you trust. Page scripts run in your browser and can make network requests. Inspect the source before loading sensitive files. Never paste a URL containing credentials. Closing a preview stops its local server unless another pane uses it. Restart the helper to release previews left by a dashboard reload.
+
+## Verify
+
+Choose Instant Dataset, click **Open example**, and choose **site → Palomar**. Expect 5 of 12 observations. In local mode open the preview in a new tab, then use **View JSON**. The SQL console runs independently of the active filter.
+
+```sql
+SELECT count(*) AS total FROM data;
+```
+
+Run these checks from the repository root. The browser test installs the published helper from GitHub, opens the live branch locally and tests the static launcher from the working tree with the same branch's current commit.
+
+```bash
+uv run --no-project python -m unittest discover -s tests -v
+uv run --no-project --with playwright playwright install chromium
+uv run --no-project --with playwright python tests/browser.py
+```
+
+For a local development build, run `uvx --refresh --from . uvweb`. GitHub Pages publishes `main/docs`. The same directory is bundled in the Python wheel.

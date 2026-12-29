@@ -1,6 +1,7 @@
 """Run the installed tool against a live public branch and a browser-only static host."""
 import subprocess
 import threading
+from urllib.request import urlopen
 from functools import partial
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from playwright.sync_api import sync_playwright, expect
@@ -33,6 +34,13 @@ def exercise(browser, url, local):
             assert page.request.post(url+"api", data={}).status==403
             page.goto(address)
             frame = page
+        # The HTML is visible before the deferred module installs its handlers.
+        frame.locator("#example").evaluate("""async el => {
+            const doc = el.ownerDocument
+            if (doc.readyState !== 'complete')
+                await new Promise(resolve => doc.defaultView.addEventListener('load',resolve,{once:true}))
+            if (!el.onclick) throw Error('Example handler did not load')
+        }""")
         frame.locator("#example").click(timeout=30000)
         rows = frame.locator("#grid tbody tr")
         expect(rows).to_have_count(12, timeout=25000)
@@ -61,6 +69,9 @@ def exercise(browser, url, local):
 
 
 if __name__ == "__main__":
+    with urlopen("https://uvweb.626733.xyz/", timeout=20) as live:
+        assert b"Preview a GitHub project" in live.read()
+        print("PASS HTTPS", live.status, live.url, flush=True)
     server = ThreadingHTTPServer(("127.0.0.1",0), partial(SimpleHTTPRequestHandler,directory="docs"))
     threading.Thread(target=server.serve_forever,daemon=True).start()
     with sync_playwright() as driver:
