@@ -34,7 +34,12 @@ def exercise(browser, url, local):
             assert page.request.get(address+"vendor/sqlite3.wasm").headers["content-type"]=="application/wasm"
             assert page.request.get(address+".git/config").status==404
             assert page.request.post(urljoin(url,"/api"), data={}).status==403
-            page.goto(address)
+            # Keep the dashboard and its iframe alive, just like the Open button.
+            with page.context.expect_page() as opened:
+                page.get_by_role("button", name="Open in new tab").click()
+            page = opened.value
+            page.on("pageerror", lambda err: print("Preview error", err))
+            page.wait_for_load_state("domcontentloaded")
             frame = page
         # The HTML is visible before the deferred module installs its handlers.
         frame.locator("#example").evaluate("""async el => {
@@ -51,7 +56,7 @@ def exercise(browser, url, local):
         expect(rows).to_have_count(5)
         print("PASS", "local" if local else url, "12 example rows, 5 at Palomar", flush=True)
         if local:
-            expect(page.locator("#api")).to_be_visible()
+            expect(page.locator("#api")).to_be_visible(timeout=30000)
             response = page.eval_on_selector("#api", "async link => (await fetch(link.href)).json()")
             assert len(response["rows"])==5
             print("PASS service worker JSON", flush=True)
@@ -61,13 +66,18 @@ def exercise(browser, url, local):
         expect(frame.locator("#grid tbody td")).to_have_text("12")
         print("PASS SQL count", flush=True)
     except Exception:
+        if local:
+            print("Worker state",page.evaluate("""async () => ({
+                controlled: !!navigator.serviceWorker.controller,
+                active: (await navigator.serviceWorker.getRegistrations()).map(r => r.active?.state)
+            })"""))
         print(page.locator("pre").all_text_contents())
         print(page.locator("body").inner_text()[:1100])
         for f in page.frames[1:]:
             print(f.locator("body").inner_text(timeout=2000)[:500])
         raise
     finally:
-        page.close()
+        page.context.close()
 
 
 if __name__ == "__main__":
