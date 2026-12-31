@@ -19,3 +19,10 @@ class TestUVWeb(unittest.TestCase):
     def test_ui(self):
         self.assertTrue((uvweb.WEB / "app.js").is_file())
         self.assertEqual(uvweb.MIME[".wasm"], "application/wasm")
+
+    def test_standalone(self):
+        files = {"tools/diff.html": "a", "tools/private.txt": "b", "index.html": "c"}
+        self.assertEqual(uvweb.select_files(files, "tools/diff.html"), {"index.html": "a"})
+        for path in ("missing.html", "../diff.html", "/tools/diff.html"):
+            with self.assertRaises(ValueError):
+                uvweb.select_files(files, path)

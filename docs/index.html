@@ -22,13 +22,13 @@
 <div id="wave" aria-hidden="true"></div>
 <div class="mode"><i data-icon="globe"></i><span id="mode">Browser mode</span></div>
 <h1>Preview a GitHub project</h1>
-<p id="lead">Paste a public repository, branch or folder URL to run a static site.</p>
+<p id="lead">Paste a public GitHub link to a repository, branch, folder or HTML file.</p>
 <form id="launch">
 <div class="search"><i data-icon="link"></i><input id="url" aria-label="GitHub URL" placeholder="https://github.com/owner/repository" required autocomplete="off" autocapitalize="off" spellcheck="false"><button class="primary" id="run"><i data-icon="play"></i>Run<span> preview</span></button></div>
 <div class="settings"><button type="button" id="options" aria-expanded="false"><i data-icon="sliders"></i>Branch &amp; folder <i data-icon="down"></i></button><button type="button" id="example">Try Instant Dataset <i data-icon="arrow"></i></button></div>
 <div id="advanced" hidden>
 <label>Branch, tag or commit<input id="ref" list="refs" placeholder="Auto-detect" autocomplete="off" spellcheck="false"></label><datalist id="refs"></datalist>
-<label>Site folder<input id="folder" placeholder="Auto-detect" list="dirs" autocomplete="off" spellcheck="false"></label><datalist id="dirs"></datalist>
+<label>Folder or HTML file<input id="folder" placeholder="Auto-detect" list="dirs" autocomplete="off" spellcheck="false"></label><datalist id="dirs"></datalist>
 <button id="discover" class="outline" type="button">Find branches</button>
 <label hidden id="offline"><input id="cached" type="checkbox"> Use cache</label>
 </div>

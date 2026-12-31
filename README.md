@@ -4,6 +4,8 @@
 
 Preview a static GitHub project from a branch, tag or full commit ID. Paste a GitHub tree URL or enter `owner/repo` and select **Branch & folder**. If the folder has no index, UVWeb looks for other directories containing `index.html`.
 
+For a standalone HTML tool, paste its GitHub file URL. Try [JSON Diff](https://uvweb.626733.xyz/#run=https://github.com/simonw/tools/blob/main/json-diff.html) from [Simon Willison’s tools](https://github.com/simonw/tools/blob/main/json-diff.html). The local helper serves only that file. Links to `index.html` open the containing folder so the site can load sibling assets.
+
 ## Run on your Mac or Linux machine
 
 Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and Git. Start the dashboard with one command.
@@ -45,7 +47,7 @@ Choose Instant Dataset, click **Open example**, and choose **site → Palomar**.
 SELECT count(*) AS total FROM data;
 ```
 
-Run these checks from the repository root. The browser test installs the published helper from GitHub, opens the live branch locally and tests the static launcher from the working tree with the same branch's current commit.
+Run these checks from the repository root. The browser test installs the current checkout locally or the exact GitHub commit in Actions. It checks Instant Dataset and JSON Diff with the local helper, static launcher and live site.
 
 ```bash
 uv run --no-project python -m unittest discover -s tests -v

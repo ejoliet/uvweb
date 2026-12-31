@@ -1,5 +1,6 @@
 export const local = document.documentElement.dataset.local === 'true'
 const encodePath = s => s.split('/').map(encodeURIComponent).join('/')
+export const standalone = path => /\.html$/i.test(path)
 export function parse(input) {
   const url = new URL(/^https?:/i.test(input) ? input : 'https://github.com/' + input)
   const [, owner, repo, kind, ...parts] = url.pathname.replace(/\/+$/, '').split('/')
@@ -7,8 +8,11 @@ export function parse(input) {
   if(url.origin !== 'https://github.com' || url.username || url.password ||
      !/^[\w-]+\/[\w.-]+$/.test(slug) || (kind && !['tree','blob'].includes(kind)))
     throw Error('Use owner/repo or a GitHub repository, tree or index.html URL.')
-  if(kind==='blob' && parts.pop()!=='index.html') throw Error('Choose an index.html file or a folder.')
-  return {slug, tail:parts.map(decodeURIComponent).join('/')}
+  if(kind==='blob'){
+    if(parts.length<2 || !standalone(decodeURIComponent(parts.at(-1)))) throw Error('Choose an HTML file or a folder.')
+    if(parts.at(-1)==='index.html') parts.pop()
+  }
+  return {slug, kind, tail:parts.map(decodeURIComponent).join('/')}
 }
 
 export async function api(body){
@@ -28,11 +32,11 @@ async function github(slug, route){
 export async function refs(slug){
   if(local) return api({action:'refs',slug})
   const [repo,heads,tags] = await Promise.all(['','/branches?per_page=100','/tags?per_page=100'].map(route=>github(slug,route)))
-  return {default:repo.default_branch,names:[...heads,...tags].map(r=>r.name)}
+  return {default:repo.default_branch,names:[...new Set([repo.default_branch,...[...heads,...tags].map(r=>r.name)])]}
 }
 
 export async function resolve(input, ref, path, cached=false){
-  const {slug,tail} = parse(input)
+  const {slug,kind,tail} = parse(input)
   if(!ref && tail && /^[a-f0-9]{40}(\/|$)/i.test(tail)) ref=tail.split('/')[0]
   if(!ref){
     if(cached) throw Error('Enter the cached branch or commit in Branch & folder.')
@@ -46,7 +50,10 @@ export async function resolve(input, ref, path, cached=false){
     if(!ref) throw Error('Branch not listed. Enter the exact ref and folder under Branch & folder.')
   }
   if(!path && tail.startsWith(ref+'/')) path=tail.slice(ref.length+1)
+  // Keep directory URLs unambiguous even for a folder named e.g. "demo.html".
+  const folder = path.endsWith('/') || (kind==='tree' && tail===ref+'/'+path)
   path=path.replace(/^\/+|\/+$/g,'')
+  if(folder && standalone(path)) path+='/'
   if(path.split('/').includes('..')) throw Error('Choose a folder inside the repository.')
   return {slug,ref,path,cached}
 }
@@ -88,17 +95,21 @@ export async function prepare(project){
       // Fall back to the named branch when GitHub's anonymous API quota is exhausted.
     }
   }
-  const sub = path ? encodePath(path)+'/' : ''
-  const root = slug+'/'+sha+'/'+sub
-  const response = await fetch('https://raw.githubusercontent.com/'+root+'index.html')
+  const file = standalone(path)
+  const parts = path.replace(/\/$/,'').split('/')
+  const entry = file ? encodeURIComponent(parts.pop()) : 'index.html'
+  const dir = encodePath(parts.join('/'))
+  const root = slug+'/'+sha+'/'+(dir ? dir+'/' : '')
+  const response = await fetch('https://raw.githubusercontent.com/'+root+entry)
+  if(file && response.status===404) throw Error('HTML file not found on this ref.')
   if(response.status===404){
     const tree=await github(slug,'/git/trees/'+sha+'?recursive=1')
     const dirs=tree.tree.filter(f=>f.type==='blob' && /(^|\/)index\.html$/.test(f.path)).map(f=>f.path.slice(0,-10).replace(/\/$/,''))
     if(!dirs.length) throw Error('No index.html found. Choose a branch with a built static site.')
     return {dirs}
   }
-  if(!response.ok) throw Error('Could not read index.html ('+response.status+').')
-  const base='https://cdn.jsdelivr.net/gh/'+slug+'@'+sha+'/'+sub
+  if(!response.ok) throw Error('Could not read HTML ('+response.status+').')
+  const base='https://cdn.jsdelivr.net/gh/'+slug+'@'+sha+'/'+(dir ? dir+'/' : '')
   const html=await response.text()
   const start='<base href="'+base+'"><script>('+bridge.toString()+')()</script>'
   return {sha,html:'<!doctype html>'+start+html.replace(/<!doctype[^>]*>/i,'')}

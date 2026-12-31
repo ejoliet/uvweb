@@ -1,6 +1,8 @@
 """Run the installed tool against a live public branch and a browser-only static host."""
+import os
 import subprocess
 import threading
+import time
 from urllib.request import urlopen
 from urllib.parse import urljoin
 from functools import partial
@@ -8,6 +10,42 @@ from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from playwright.sync_api import sync_playwright, expect
 
 TARGET = "https://github.com/ejoliet/playground/tree/instant-dataset/instant-dataset"
+DIFF = "https://github.com/simonw/tools/blob/main/json-diff.html"
+
+
+def exercise_diff(browser, url, local=False, published=False):
+    page = browser.new_page()
+    try:
+        page.goto(url)
+        cards = page.locator("#cards .launchCard")
+        expect(cards).to_have_count(3)
+        if published:
+            # Pages and these tests deploy concurrently. Wait for the updated card.
+            deadline = time.monotonic() + 120
+            while not cards.filter(has_text="JSON Diff").count() and time.monotonic() < deadline:
+                time.sleep(10)
+                page.reload()
+                expect(cards).to_have_count(3)
+        expect(cards.filter(has_text="Roman Timeline")).to_have_count(0)
+        cards.filter(has_text="JSON Diff").click()
+        expect(page.locator("#url")).to_have_value(DIFF)
+        frame = page.frame_locator("iframe")
+        frame.locator("#json1").fill('{"rows": 12}', timeout=90000)
+        frame.locator("#json2").fill('{"rows": 5, "site": "Palomar"}')
+        frame.get_by_role("button", name="Compare", exact=True).click()
+        expect(frame.locator(".count-modified")).to_have_text("1")
+        expect(frame.locator(".count-added")).to_have_text("1")
+        expect(frame.locator(".count-removed")).to_have_text("0")
+        if local:
+            address = page.locator("iframe").get_attribute("src")
+            assert page.request.get(address+"text-diff.html").status == 404
+        else:
+            page.goto(url+"#run="+DIFF)
+            page.reload()
+            expect(page.frame_locator("iframe").locator("#json1")).to_be_visible(timeout=45000)
+        print("PASS JSON Diff", url, flush=True)
+    finally:
+        page.context.close()
 
 
 def exercise(browser, url, local):
@@ -88,7 +126,9 @@ if __name__ == "__main__":
     threading.Thread(target=server.serve_forever,daemon=True).start()
     with sync_playwright() as driver:
         browser = driver.chromium.launch()
-        tool = subprocess.Popen(["uvx","--from","git+https://github.com/ejoliet/uvweb","uvweb",
+        revision = os.environ.get("GITHUB_SHA")
+        package = "git+https://github.com/ejoliet/uvweb@" + revision if revision else "."
+        tool = subprocess.Popen(["uvx","--from",package,"uvweb",
                                  TARGET,"--no-open","--port","0"],stdout=subprocess.PIPE,text=True)
         try:
             dashboard = tool.stdout.readline().strip()
@@ -96,6 +136,9 @@ if __name__ == "__main__":
             exercise(browser,dashboard,True)
             exercise(browser,f"http://127.0.0.1:{server.server_port}/",False)
             exercise(browser,"https://uvweb.626733.xyz/#run="+TARGET,False)
+            exercise_diff(browser, dashboard.split("#")[0], local=True)
+            exercise_diff(browser, f"http://127.0.0.1:{server.server_port}/")
+            exercise_diff(browser, "https://uvweb.626733.xyz/", published=True)
         finally:
             tool.terminate()
             tool.wait(timeout=15)

@@ -26,10 +26,13 @@ export function art(i){
     repeat(9,k=>'<path d="M0 '+(50+10*k)+' 170 '+(-30+10*k)+' 340 '+(50+10*k)+'" opacity=".19"/>')+
     repeat(3,k=>'<g transform="translate(0 '+(38-k*19)+')"><path fill="'+ink+'" d="M111 50v6l59 29 59-29v-6Z"/><path stroke-width="2" fill="'+(k===2?'white':colors[i])+'" d="M111 50l59-29 59 29-59 29Z"/></g>')+
     repeat(6,k=>'<path stroke-width="4" d="M'+(144+k*9)+' '+(40+k*4)+'l8-4"/>'),
-    repeat(60,k=>'<circle cx="'+((k*181)%340)+'" cy="'+((k*k*9+7)%135)+'" r="'+(k%4===0?1.4:.6)+'" opacity=".5"/>')+
-    '<circle cx="170" cy="68" r="39" stroke-width="2" fill="#f5fffc"/>'+
-    repeat(11,k=>'<path d="M143 41 Q'+(119+k*8)+' '+(119-k*8)+' 197 95" opacity=".8"/>')+
-    '<g transform="rotate(-22 170 68)"><ellipse cx="170" cy="68" rx="93" ry="19" stroke-width="2"/><circle cx="248" cy="58" r="6"/></g>'
+    repeat(14,k=>'<path d="M'+(k*28)+' 0l-50 136" opacity=".12"/>')+
+    repeat(2,k=>'<g transform="translate('+(98+k*76)+' '+(19+k*14)+')">'+
+      '<rect x="3" y="4" width="65" height="82" rx="8" fill="'+ink+'"/>'+
+      '<rect width="65" height="82" rx="8" fill="#f5fffc" stroke-width="2"/>'+
+      '<path stroke-width="3" stroke-linecap="round" d="M12 15h26m-19 10h32M19 56h27M12 66h18"/>'+
+      '<rect x="5" y="32" width="55" height="16" rx="3" stroke="none" fill="'+(k?'#8de6bd':'#ffc7ba')+'"/>'+
+      '<path stroke-width="2" d="M10 40h8m5 0h28'+(k?'M14 36v8':'')+'"/></g>')
   ]
   return '<svg class="art" viewBox="0 0 340 136" aria-hidden="true" style="background:'+colors[i]+'" stroke="'+ink+'" fill="none">'+designs[i]+'</svg>'
 }

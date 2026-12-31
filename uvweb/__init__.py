@@ -84,6 +84,11 @@ def snapshot(slug, ref, cached):
 def select_files(files, path):
     if path.startswith("/") or ".." in path.split("/") or "\\" in path:
         raise ValueError("Choose a directory inside this repository.")
+    if path.lower().endswith(".html"):
+        if path not in files:
+            raise ValueError("HTML file not found on this ref.")
+        # Standalone previews expose only the requested file, never its siblings.
+        return {"index.html": files[path]}
     prefix = path.rstrip("/") + "/" if path else ""
     return {name[len(prefix):]: oid for name, oid in files.items() if name.startswith(prefix)}
 

@@ -1,16 +1,16 @@
 import {icon,art,decorate} from './art.js'
-import {local,parse,refs,api,resolve,prepare} from './source.js'
+import {local,parse,refs,api,resolve,prepare,standalone} from './source.js'
 
 const $=id=>document.getElementById(id)
 const examples=[
   ['Instant Dataset','ejoliet/playground','instant-dataset','instant-dataset'],
   ['ZipPeek','ejoliet/ejoliet.github.io','master','zippeek'],
-  ['Roman Timeline','ejoliet/ejoliet.github.io','master','romcom']
+  ['JSON Diff','simonw/tools','main','json-diff.html']
 ].map(([name,slug,ref,path])=>({name,slug,ref,path}))
 const command='uvx --from git+https://github.com/ejoliet/uvweb uvweb'
 const panes=[]
 let starred=false, comparing=false, busy=false
-const source=p=>'https://github.com/'+p.slug+'/tree/'+[p.ref,p.path].filter(Boolean).map(s=>s.split('/').map(encodeURIComponent).join('/')).join('/')
+const source=p=>'https://github.com/'+p.slug+(standalone(p.path)?'/blob/':'/tree/')+[p.ref,p.path].filter(Boolean).map(s=>s.split('/').map(encodeURIComponent).join('/')).join('/')
 const key=p=>JSON.stringify([p.slug,p.ref,p.path])
 const read=id=>{try{return JSON.parse(localStorage.getItem('uvweb-'+id))||[]}catch{return []}}
 let recent=read('recent'),stars=read('stars')
@@ -102,7 +102,7 @@ function show(p,result,replace){
   frame.title=p.slug+' '+p.ref
   frame.referrerPolicy='no-referrer'
   const entry={box,frame,url,p,logs:[]}
-  const label=element('b','',p.path.split('/').pop()||p.slug)
+  const label=element('b','',p.path.replace(/\/$/,'').split('/').pop()||p.slug)
   label.title=source(p)
   bar.append(label,element('span','meta',p.ref+' · '+sha.slice(0,7)),element('span','spacer'))
   const deep=new URL('./',location.href)
@@ -161,7 +161,7 @@ async function run(project,replace){
       notice('Choose a folder containing index.html.')
       for(const path of result.dirs){
         const b=element('button','outline',path||'/')
-        b.onclick=()=>run({...p,path})
+        b.onclick=()=>run({...p,path:standalone(path)?path+'/':path})
         $('choices').append(b)
       }
       return
