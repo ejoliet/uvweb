@@ -24,7 +24,7 @@ Keep Terminal open. The helper opens [the dashboard](http://127.0.0.1:8787/) in 
 
 ## Choose a mode
 
-**Browser mode** runs a public project in a sandboxed frame. The browser retrieves the HTML from GitHub and relative assets from jsDelivr. GitHub API quotas, CDN restrictions, root-relative paths, storage, navigation and service workers can affect compatibility. The ref picker lists up to 100 branches and 100 tags. Enter an exact ref and folder manually for larger repositories. When rate limited, simple branch URLs may load by name with cached assets. Use a full commit ID for reproducibility.
+**Browser mode** runs a public project in a sandboxed frame. The browser retrieves the HTML from GitHub and relative assets from jsDelivr. GitHub API quotas, CDN restrictions, root-relative paths, storage, navigation and service workers can affect compatibility. The ref picker lists the default branch plus up to 100 branches and 100 tags. Enter an exact ref and folder manually for larger repositories. When GitHub metadata requests are blocked or rate limited, simple branch URLs may load by name with cached assets. Use a full commit ID for reproducibility.
 
 **Local mode** fetches a shallow snapshot using your existing Git HTTPS credentials, including configured SSH URL rewrites. For private projects, verify that Git can already read the repository without prompting. Paste private URLs only in the local dashboard. The public website has no access to the helper API. The Local helper button offers a command to copy or a link to open the project on a running dashboard.
 

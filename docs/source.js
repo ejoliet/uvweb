@@ -22,11 +22,17 @@ export async function api(body){
   return data
 }
 
+class MetadataUnavailable extends Error {}
 async function github(slug, route){
-  const res = await fetch('https://api.github.com/repos/'+slug+route,{cache:'no-store'})
-  if(!res.ok) throw Error(res.status===403 || res.status===429 ?
-    'GitHub limited browser requests. Try the local helper.' :
-    'GitHub could not load this repository or ref. For private projects use the local helper.')
+  let res
+  try{
+    res = await fetch('https://api.github.com/repos/'+slug+route,{cache:'no-store'})
+  }catch{
+    throw new MetadataUnavailable('Cannot reach the GitHub API. Try the local helper.')
+  }
+  if(res.status===403 || res.status===429)
+    throw new MetadataUnavailable('GitHub limited browser requests. Try the local helper.')
+  if(!res.ok) throw Error('GitHub could not load this repository or ref. For private projects use the local helper.')
   return res.json()
 }
 export async function refs(slug){
@@ -43,7 +49,7 @@ export async function resolve(input, ref, path, cached=false){
     let info
     try{info=await refs(slug)}
     catch(e){
-      if(local || !tail || !e.message.includes('limited')) throw e
+      if(local || !tail || !(e instanceof MetadataUnavailable)) throw e
       info={names:[tail.split('/')[0]]}
     }
     ref = tail ? info.names.filter(n=>tail===n || tail.startsWith(n+'/')).sort((a,b)=>b.length-a.length)[0] : info.default
@@ -91,8 +97,8 @@ export async function prepare(project){
   if(!/^[a-f0-9]{40}$/i.test(ref)){
     try{sha=(await github(slug,'/commits/'+encodeURIComponent(ref))).sha}
     catch(e){
-      if(!e.message.includes('limited') || !/^[a-z0-9_.-]+$/i.test(ref))throw e
-      // Fall back to the named branch when GitHub's anonymous API quota is exhausted.
+      if(!(e instanceof MetadataUnavailable) || !/^[a-z0-9_.-]+$/i.test(ref))throw e
+      // A simple ref can still be loaded from the public raw file host.
     }
   }
   const file = standalone(path)

@@ -40,6 +40,9 @@ def exercise_diff(browser, url, local=False, published=False):
             address = page.locator("iframe").get_attribute("src")
             assert page.request.get(address+"text-diff.html").status == 404
         else:
+            if not published:
+                # Keep the live test unmodified. Simulate blocked metadata on the static host.
+                page.route("https://api.github.com/**", lambda route: route.abort())
             page.goto(url+"#run="+DIFF)
             page.reload()
             expect(page.frame_locator("iframe").locator("#json1")).to_be_visible(timeout=45000)
