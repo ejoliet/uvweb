@@ -87,6 +87,37 @@ async function treeFiles(slug,sha,prefix=''){
   return files
 }
 
+// Directory pages follow branch changes more closely than the package index.
+// Read only immediate children, without inserting any remote nodes into the UI.
+async function directoryFiles(slug,ref){
+  const root='/gh/'+slug+'@'+ref+'/'
+  const pending=[''], files=new Set()
+  let count=0
+  async function visit(dir){
+    const res=await fetch('https://cdn.jsdelivr.net'+root+encodePath(dir))
+    if(!res.ok) throw Error('Directory unavailable')
+    const template=document.createElement('template')
+    template.innerHTML=await res.text()
+    const links=template.content.querySelectorAll('a[rel="nofollow"][href]')
+    if(!links.length) throw Error('Directory listing unavailable')
+    for(const link of links){
+      const path=decodeURIComponent(link.getAttribute('href'))
+      if(!path.startsWith(root+dir)) continue
+      const name=path.slice((root+dir).length)
+      if(!/^[^/\\]+\/?$/.test(name) || /^\.{1,2}\/?$/.test(name)) continue
+      if(name.endsWith('/')) pending.push(dir+name)
+      else if(standalone(name)) files.add(dir+name)
+    }
+  }
+  while(pending.length){
+    if(count+pending.length>100) throw Error('Use the package index for large repositories')
+    const batch=pending.splice(0,5)
+    count+=batch.length
+    await Promise.all(batch.map(visit))
+  }
+  return [...files]
+}
+
 export async function discover(project){
   if(local) return api({...project,action:'list'})
   const {slug,ref}=project
@@ -96,7 +127,12 @@ export async function discover(project){
     return {sha,files:await treeFiles(slug,sha)}
   }catch(error){
     if(!(error instanceof MetadataUnavailable) || !/^[a-z0-9_.-]+$/i.test(sha)) throw error
-    // This index may lag a moving branch. Never present it as a live Git tree.
+    // Both mirrors can lag a moving branch. Label the result in the picker.
+    try{
+      return {sha,files:await directoryFiles(slug,sha),mirror:true}
+    }catch{
+      // Large repositories use the single-request flat index instead.
+    }
     try{
       const res=await fetch('https://data.jsdelivr.com/v1/package/gh/'+slug+'@'+sha+'/flat')
       if(!res.ok) throw error
