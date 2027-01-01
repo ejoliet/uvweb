@@ -84,7 +84,7 @@ def snapshot(slug, ref, cached):
 def select_files(files, path):
     if path.startswith("/") or ".." in path.split("/") or "\\" in path:
         raise ValueError("Choose a directory inside this repository.")
-    if path.lower().endswith(".html"):
+    if path.lower().endswith((".html", ".htm")):
         if path not in files:
             raise ValueError("HTML file not found on this ref.")
         # Standalone previews expose only the requested file, never its siblings.
@@ -148,12 +148,13 @@ def launch(data):
         return refs(remote)
     ref, path = data["ref"], data.get("path", "")
     folder, sha, files = snapshot(slug, ref, data.get("cached", False))
-    dirs = sorted(name[:-10].rstrip("/") for name in files if name.split("/")[-1] == "index.html")
+    if data.get("expected") and data["expected"] != sha:
+        raise ValueError("The cached branch changed. Browse HTML files again.")
+    if data.get("action") == "list":
+        return {"sha": sha, "files": [name for name in files if name.lower().endswith((".html", ".htm"))]}
     selected = select_files(files, path)
     if "index.html" not in selected:
-        if not dirs:
-            raise ValueError("No index.html found. Select a branch with built static files.")
-        return {"dirs": dirs}
+        return {"missing": True}
     key = (slug, sha, path)
     if key not in SERVERS:
         if len(SERVERS) >= 24:
@@ -164,7 +165,7 @@ def launch(data):
         threading.Thread(target=server.serve_forever, daemon=True).start()
         SERVERS[key] = server
     server = SERVERS[key]
-    return {"url": f"http://{HOST}:{server.server_port}{server.prefix}", "sha": sha, "dirs": dirs}
+    return {"url": f"http://{HOST}:{server.server_port}{server.prefix}", "sha": sha}
 
 
 class Dashboard(Handler):

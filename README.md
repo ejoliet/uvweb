@@ -2,7 +2,9 @@
 
 [Open UVWeb](https://uvweb.626733.xyz/) · [Try Instant Dataset](https://uvweb.626733.xyz/#run=https://github.com/ejoliet/playground/tree/instant-dataset/instant-dataset) · [Test runs](https://github.com/ejoliet/uvweb/actions/workflows/test.yml)
 
-Preview a static GitHub project from a branch, tag or full commit ID. Paste a GitHub tree URL or enter `owner/repo` and select **Branch & folder**. If the folder has no index, UVWeb looks for other directories containing `index.html`.
+Enter `owner/repo` or a GitHub branch URL and click **Run preview**. UVWeb lists every tracked `.html` and `.htm` file, including nested files and the root index. Filter by path and click a file or press Enter for the first match. Reopen **HTML files** to switch tools. [Browse simonw/tools](https://uvweb.626733.xyz/#run=https://github.com/simonw/tools/tree/main).
+
+Folder links open their index when available. **Browse HTML files** scans the whole branch from any folder or file. For a branch with slashes, use **Branch & folder** to specify its exact name if auto-detection fails. Browser mode falls back to a labeled, potentially older jsDelivr listing when GitHub metadata is unavailable. Use the local helper for a fresh Git listing or private repositories.
 
 For a standalone HTML tool, paste its GitHub file URL. Try [JSON Diff](https://uvweb.626733.xyz/#run=https://github.com/simonw/tools/blob/main/json-diff.html) from [Simon Willison’s tools](https://github.com/simonw/tools/blob/main/json-diff.html). The local helper serves only that file. Links to `index.html` open the containing folder so the site can load sibling assets.
 

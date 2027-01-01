@@ -22,20 +22,26 @@
 <div id="wave" aria-hidden="true"></div>
 <div class="mode"><i data-icon="globe"></i><span id="mode">Browser mode</span></div>
 <h1>Preview a GitHub project</h1>
-<p id="lead">Paste a public GitHub link to a repository, branch, folder or HTML file.</p>
+<p id="lead">Browse HTML files in a public GitHub repository or branch, or preview a file directly.</p>
 <form id="launch">
 <div class="search"><i data-icon="link"></i><input id="url" aria-label="GitHub URL" placeholder="https://github.com/owner/repository" required autocomplete="off" autocapitalize="off" spellcheck="false"><button class="primary" id="run"><i data-icon="play"></i>Run<span> preview</span></button></div>
-<div class="settings"><button type="button" id="options" aria-expanded="false"><i data-icon="sliders"></i>Branch &amp; folder <i data-icon="down"></i></button><button type="button" id="example">Try Instant Dataset <i data-icon="arrow"></i></button></div>
+<div class="settings"><button type="button" id="options" aria-expanded="false"><i data-icon="sliders"></i>Branch &amp; folder <i data-icon="down"></i></button><button type="button" id="browse">Browse HTML files</button><button type="button" id="example">Try Instant Dataset <i data-icon="arrow"></i></button></div>
 <div id="advanced" hidden>
 <label>Branch, tag or commit<input id="ref" list="refs" placeholder="Auto-detect" autocomplete="off" spellcheck="false"></label><datalist id="refs"></datalist>
-<label>Folder or HTML file<input id="folder" placeholder="Auto-detect" list="dirs" autocomplete="off" spellcheck="false"></label><datalist id="dirs"></datalist>
+<label>Folder or HTML file<input id="folder" placeholder="Auto-detect" autocomplete="off" spellcheck="false"></label>
 <button id="discover" class="outline" type="button">Find branches</button>
 <label hidden id="offline"><input id="cached" type="checkbox"> Use cache</label>
 </div>
 </form>
 </section>
 <div id="message" role="status"></div>
+<details id="picker" hidden>
+<summary><strong>HTML files</strong> <span id="total"></span><span id="origin"></span></summary>
+<div class="filters"><input id="filter" type="search" placeholder="Filter by file or folder…" aria-label="Filter HTML files" autocomplete="off" spellcheck="false"><span id="matches" role="status"></span></div>
+<p id="mirror" hidden>Cached jsDelivr listing. Recent changes may be missing. Use the local helper for a fresh Git snapshot.</p>
 <div id="choices"></div>
+<button id="more" hidden>Show more</button>
+</details>
 </div>
 <section id="stage" hidden>
 <div class="row"><h2>Preview</h2><div class="spacer"></div>
@@ -44,7 +50,7 @@
 <div id="panes"></div>
 </section>
 <section id="history" hidden><div class="row"><h2 id="listTitle">Recent projects</h2><button id="clear">Clear recent</button></div><div id="list"></div></section>
-<section id="samples"><div class="row"><h2>Example projects</h2><span class="quiet">Launch with one click</span></div><div id="cards"></div></section>
+<section id="samples"><div class="row"><h2>Example projects</h2><button id="tools">Browse simonw/tools <i data-icon="arrow"></i></button></div><div id="cards"></div></section>
 <footer><span>UVWeb / v0.1.0</span><span class="spacer"></span><a href="https://github.com/ejoliet/uvweb#readme" target="_blank" rel="noopener">Documentation <i data-icon="external"></i></a></footer>
 </main>
 <dialog id="help"><div class="row"><h2>Local helper</h2><button title="Close" id="dismiss"><i data-icon="close"></i></button></div>

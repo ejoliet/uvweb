@@ -1,5 +1,5 @@
 import {icon,art,decorate} from './art.js'
-import {local,parse,refs,api,resolve,prepare,standalone} from './source.js'
+import {local,parse,refs,api,resolve,prepare,standalone,discover,entryProject} from './source.js'
 
 const $=id=>document.getElementById(id)
 const examples=[
@@ -144,28 +144,80 @@ addEventListener('message',event=>{
   pane.logs=pane.logs.slice(-50)
   pane.out.textContent=pane.logs.join('\n')
 })
-async function run(project,replace){
+function resetPicker(){
+  $('picker').hidden=true
+  $('choices').replaceChildren()
+  $('filter').oninput=$('filter').onkeydown=$('more').onclick=null
+}
+
+async function pick(project){
+  notice('Finding HTML files…')
+  const p={...project,path:''}
+  const {files,sha,mirror}=await discover(p)
+  setForm(p)
+  files.sort((a,b)=>a.localeCompare(b,undefined,{numeric:true,sensitivity:'base'}))
+  $('total').textContent=files.length
+  $('origin').textContent=p.slug+' · '+p.ref+(sha!==p.ref?' · '+sha.slice(0,7):'')
+  $('mirror').hidden=!mirror
+  const filter=$('filter'), list=$('choices')
+  filter.value=''
+  let matches,shown
+  function append(){
+    const batch=matches.slice(shown,shown+500)
+    for(const path of batch){
+      const b=element('button','',path)
+      b.insertAdjacentHTML('beforeend',icon('play',14))
+      b.onclick=()=>run({...p,path},null,'selection',sha)
+      list.append(b)
+    }
+    shown+=batch.length
+    $('more').hidden=shown>=matches.length
+    $('matches').textContent=!files.length?'No HTML files on this ref.':
+      !matches.length?'No matches':shown+' of '+matches.length
+  }
+  function search(){
+    const query=filter.value.toLowerCase().trim()
+    matches=files.filter(name=>name.toLowerCase().includes(query))
+    shown=0
+    list.replaceChildren()
+    append()
+    list.scrollTop=0
+  }
+  filter.oninput=search
+  filter.onkeydown=e=>{
+    if(e.key==='Enter') list.firstElementChild?.click()
+    if(e.key==='ArrowDown'){e.preventDefault();list.firstElementChild?.focus()}
+  }
+  $('more').onclick=append
+  search()
+  notice()
+  $('picker').hidden=false
+  $('picker').open=true
+  $('picker').scrollIntoView({block:'nearest'})
+  filter.focus({preventScroll:true})
+}
+
+async function run(project,replace,mode,revision){
   if(busy)return
   busy=true
   starred=false
   render()
-  $('run').disabled=true
-  $('choices').replaceChildren()
+  $('launch').inert=true
+  if(mode!=='selection') resetPicker()
   notice(local?'Reading Git snapshot…':'Loading public project…')
   try{
     const p=project || await resolve($('url').value.trim(),$('ref').value.trim(),$('folder').value.trim(),$('cached').checked)
-    setForm(p)
-    const result=await prepare(p)
-    if(result.dirs) $('dirs').replaceChildren(...result.dirs.map(d=>new Option(d,d)))
-    if(!result.sha){
-      notice('Choose a folder containing index.html.')
-      for(const path of result.dirs){
-        const b=element('button','outline',path||'/')
-        b.onclick=()=>run({...p,path:standalone(path)?path+'/':path})
-        $('choices').append(b)
-      }
+    if(mode==='browse' || (!project && !p.path)){
+      await pick(p)
       return
     }
+    setForm(p)
+    const result=await prepare(entryProject(p),revision)
+    if(result.missing){
+      await pick(p)
+      return
+    }
+    $('picker').open=false
     const previous=recent.find(r=>key(p)===key(r))
     const changed=previous && previous.sha!==result.sha
     const record={slug:p.slug,path:p.path,ref:p.ref,sha:result.sha}
@@ -179,7 +231,7 @@ async function run(project,replace){
   }catch(e){
     notice(e.message,true)
     $('message').scrollIntoView({block:'nearest'})
-  }finally{busy=false;$('run').disabled=false}
+  }finally{busy=false;$('launch').inert=false}
 }
 async function copy(text){
   try{
@@ -210,10 +262,13 @@ $('clear').onclick=()=>{recent=[];save();render()}
 $('launch').onsubmit=e=>{e.preventDefault();run()}
 $('options').onclick=()=>advanced($('advanced').hidden)
 $('example').onclick=()=>run(examples[0])
+$('browse').onclick=()=>{if($('url').reportValidity())run(null,null,'browse')}
+$('tools').onclick=()=>run({slug:'simonw/tools',ref:'main',path:''},null,'browse')
+$('ref').oninput=$('folder').oninput=$('cached').onchange=resetPicker
 $('url').oninput=()=>{
   $('ref').value=$('folder').value=''
   $('refs').replaceChildren()
-  $('dirs').replaceChildren()
+  resetPicker()
   $('cached').checked=false
 }
 $('discover').onclick=async()=>{

@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 import uvweb
 
 
@@ -26,3 +27,12 @@ class TestUVWeb(unittest.TestCase):
         for path in ("missing.html", "../diff.html", "/tools/diff.html"):
             with self.assertRaises(ValueError):
                 uvweb.select_files(files, path)
+
+    def test_recursive_list(self):
+        files = dict.fromkeys(["index.html", "a/index.html", "a/b/test.HTM",
+                               "c/test.HTM", "unrelated.html.txt", "style.css"])
+        with patch.object(uvweb, "snapshot", return_value=(None, "abc", files)) as snapshot:
+            result = uvweb.launch(dict(action="list", slug="a/b", ref="feature/demo", cached=True))
+        snapshot.assert_called_once_with("a/b", "feature/demo", True)
+        self.assertEqual(result["files"], list(files)[:4])
+        self.assertEqual(uvweb.select_files(files, "a/b/test.HTM"), {"index.html": None})

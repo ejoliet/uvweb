@@ -3,6 +3,8 @@ import os
 import subprocess
 import threading
 import time
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from urllib.request import urlopen
 from urllib.parse import urljoin
 from functools import partial
@@ -11,6 +13,54 @@ from playwright.sync_api import sync_playwright, expect
 
 TARGET = "https://github.com/ejoliet/playground/tree/instant-dataset/instant-dataset"
 DIFF = "https://github.com/simonw/tools/blob/main/json-diff.html"
+
+
+def exercise_picker(browser, url, cache, local=False):
+    page = browser.new_page(viewport={"width": 390, "height": 844})
+    try:
+        page.goto(url)
+        if local:
+            page.locator("#url").fill("simonw/tools")
+            page.locator("#run").click()
+        else:
+            page.goto(url+"#run=https://github.com/simonw/tools/tree/main")
+            page.reload()
+        page.wait_for_selector("#picker[open], #message.error", timeout=120000)
+        expect(page.locator("#picker")).to_be_visible()
+        expect(page.locator("iframe")).to_have_count(0)
+        checkout = next(p for p in Path(cache).iterdir() if (p / "HEAD").exists() and
+                        subprocess.run(["git", "-C", str(p), "cat-file", "-e",
+                                        "refs/uvweb/latest:json-diff.html"], capture_output=True).returncode == 0)
+        names = subprocess.check_output(["git","-C",str(checkout),"ls-tree","-rz","--name-only",
+                                         "refs/uvweb/latest"], text=True).split("\0")
+        expected = {p for p in names if p.lower().endswith((".html",".htm"))}
+        while page.locator("#more").is_visible():
+            page.locator("#more").click()
+        options = page.locator("#choices button")
+        paths = options.all_text_contents()
+        mirror = page.locator("#mirror").is_visible()
+        print("Picker", url, len(paths), "Git", len(expected), "mirror", mirror, flush=True)
+        assert len(paths)==len(set(paths)) and len(paths)>0
+        assert set(paths)==expected, (sorted(expected-set(paths))[:10], sorted(set(paths)-expected)[:10])
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        search = page.locator("#filter")
+        search.fill("missing-uvweb-file")
+        expect(options).to_have_count(0)
+        search.fill("JSON-DIFF.HTML")
+        expect(options).to_have_count(1)
+        options.first.click()
+        frame = page.frame_locator("iframe")
+        expect(frame.locator("#json1")).to_be_visible(timeout=60000)
+        page.locator("#picker summary").click()
+        search.fill("text-diff.html")
+        search.press("Enter")
+        expect(frame.locator("#text1")).to_be_visible(timeout=60000)
+        print("PASS file picker", url, len(paths), "JSON Diff to Text Diff", flush=True)
+    except Exception:
+        print("Picker status", page.locator("#message").inner_text(), flush=True)
+        raise
+    finally:
+        page.context.close()
 
 
 def exercise_diff(browser, url, local=False, published=False):
@@ -127,21 +177,24 @@ if __name__ == "__main__":
         print("PASS HTTPS", live.status, live.url, flush=True)
     server = ThreadingHTTPServer(("127.0.0.1",0), partial(SimpleHTTPRequestHandler,directory="docs"))
     threading.Thread(target=server.serve_forever,daemon=True).start()
-    with sync_playwright() as driver:
+    with TemporaryDirectory() as cache, sync_playwright() as driver:
         browser = driver.chromium.launch()
         revision = os.environ.get("GITHUB_SHA")
         package = "git+https://github.com/ejoliet/uvweb@" + revision if revision else "."
         tool = subprocess.Popen(["uvx","--from",package,"uvweb",
-                                 TARGET,"--no-open","--port","0"],stdout=subprocess.PIPE,text=True)
+                                 TARGET,"--no-open","--port","0"],stdout=subprocess.PIPE,text=True,
+                                 env={**os.environ, "UVWEB_CACHE":cache})
         try:
             dashboard = tool.stdout.readline().strip()
             assert dashboard.startswith("http://127.0.0.1:"), dashboard
+            exercise_picker(browser, dashboard.split("#")[0], cache, local=True)
             exercise(browser,dashboard,True)
             exercise(browser,f"http://127.0.0.1:{server.server_port}/",False)
             exercise(browser,"https://uvweb.626733.xyz/#run="+TARGET,False)
             exercise_diff(browser, dashboard.split("#")[0], local=True)
             exercise_diff(browser, f"http://127.0.0.1:{server.server_port}/")
             exercise_diff(browser, "https://uvweb.626733.xyz/", published=True)
+            exercise_picker(browser, "https://uvweb.626733.xyz/", cache)
         finally:
             tool.terminate()
             tool.wait(timeout=15)

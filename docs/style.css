@@ -38,3 +38,17 @@ details{background:white;padding:10px;color:var(--mute);font-size:13px}summary{c
 dialog{width:min(94%,540px);padding:26px;color:inherit}dialog::backdrop{background:#0e1c4160}dialog p{font-size:14px}.command{width:100%;text-align:left;justify-content:space-between;overflow-wrap:anywhere;background:#111e35;color:white;margin:18px 0 8px;padding:16px}.command:hover{color:#b6d5ff}#handoff{margin-top:22px}
 @media(max-width:760px){nav{gap:12px;height:62px}.brand{margin:0;font-size:20px;gap:4px}.brand svg{width:28px}nav button{font-size:13px}#local span,.quiet{display:none}#local{padding:7px}#cards{grid-template-columns:1fr}#panes{flex-direction:column}main{padding-top:24px}.hero{padding:25px 18px 20px}#wave{opacity:.34}#run span{display:none}#run{padding:12px}.search{padding-left:10px;gap:4px}.search>i{display:none}.settings{gap:5px}.settings button{font-size:12px;gap:4px}.row{flex-wrap:wrap;gap:6px}#advanced{align-items:stretch;flex-direction:column}p{font-size:15px}.art{height:118px}section:not(.hero){margin-top:28px}footer{margin-top:32px}}
 @media(max-width:385px){nav{gap:7px}.settings{flex-wrap:wrap}.github{display:none}}
+#tools,#browse,#more{color:var(--blue)}
+#picker{margin-top:18px;border:1px solid var(--line);border-radius:14px;padding:0;overflow:hidden}
+#picker summary{padding:16px 20px;color:#17254a;font-size:16px}
+#total{border-radius:6px;color:#2447d6;background:#ecf1ff;font-size:13px;padding:3px 8px;margin:0 8px}
+#origin,#matches,#mirror{font-size:13px;color:var(--mute);overflow-wrap:anywhere}
+.filters{display:flex;align-items:center;gap:14px;padding:0 18px 12px}
+#filter{border-radius:8px;border:1px solid #cdd8ed;flex:1;min-width:0;font-size:16px;padding:10px 12px;color:#17254a}
+#mirror{padding:0 18px 12px}
+#choices:not(:empty){display:grid;margin:0;max-height:45vh;overflow:auto;grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr));border-top:1px solid var(--line)}
+#choices button{padding:12px 18px;margin:0;text-align:left;justify-content:space-between;overflow-wrap:anywhere;border-radius:0;border-bottom:1px solid #edf0f6;color:#17254a;font:13px/1.45 ui-monospace,monospace}
+#choices button:hover,#choices button:focus-visible{background:#edf3ff;color:var(--blue);outline-offset:-3px}
+#choices button svg{color:#4766d8}
+#more{display:block;margin:8px auto}
+@media(max-width:600px){.settings{flex-wrap:wrap}#origin{display:block;margin-top:7px}#example{display:none}#tools{padding:4px 0;font-size:12px}#picker summary{padding:12px 14px}.filters{padding:0 12px 12px}}

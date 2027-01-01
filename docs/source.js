@@ -1,6 +1,6 @@
 export const local = document.documentElement.dataset.local === 'true'
 const encodePath = s => s.split('/').map(encodeURIComponent).join('/')
-export const standalone = path => /\.html$/i.test(path)
+export const standalone = path => /\.html?$/i.test(path)
 export function parse(input) {
   const url = new URL(/^https?:/i.test(input) ? input : 'https://github.com/' + input)
   const [, owner, repo, kind, ...parts] = url.pathname.replace(/\/+$/, '').split('/')
@@ -10,7 +10,6 @@ export function parse(input) {
     throw Error('Use owner/repo or a GitHub repository, tree or index.html URL.')
   if(kind==='blob'){
     if(parts.length<2 || !standalone(decodeURIComponent(parts.at(-1)))) throw Error('Choose an HTML file or a folder.')
-    if(parts.at(-1)==='index.html') parts.pop()
   }
   return {slug, kind, tail:parts.map(decodeURIComponent).join('/')}
 }
@@ -47,10 +46,10 @@ export async function resolve(input, ref, path, cached=false){
   if(!ref){
     if(cached) throw Error('Enter the cached branch or commit in Branch & folder.')
     let info
-    try{info=await refs(slug)}
+    try{info=tail || local ? await refs(slug) : {default:(await github(slug,'')).default_branch}}
     catch(e){
-      if(local || !tail || !(e instanceof MetadataUnavailable)) throw e
-      info={names:[tail.split('/')[0]]}
+      if(local || !(e instanceof MetadataUnavailable)) throw e
+      info={names:[tail.split('/')[0]],default:'HEAD'}
     }
     ref = tail ? info.names.filter(n=>tail===n || tail.startsWith(n+'/')).sort((a,b)=>b.length-a.length)[0] : info.default
     if(!ref) throw Error('Branch not listed. Enter the exact ref and folder under Branch & folder.')
@@ -62,6 +61,50 @@ export async function resolve(input, ref, path, cached=false){
   if(folder && standalone(path)) path+='/'
   if(path.split('/').includes('..')) throw Error('Choose a folder inside the repository.')
   return {slug,ref,path,cached}
+}
+
+// An explicit index page needs its sibling scripts and styles.
+export function entryProject(p){
+  if(!/(^|\/)index\.html$/.test(p.path)) return p
+  const dir=p.path.slice(0,-10).replace(/\/$/,'')
+  return {...p,path:standalone(dir)?dir+'/':dir}
+}
+
+async function treeFiles(slug,sha,prefix=''){
+  const route='/git/trees/'+encodeURIComponent(sha)
+  let result=await github(slug,route+'?recursive=1')
+  const split=result.truncated
+  if(split) result=await github(slug,route)
+  if(result.truncated) throw Error('GitHub returned an incomplete tree. Use the local helper for this repository.')
+  const files=[]
+  for(const item of result.tree){
+    const name=prefix+item.path
+    if(item.type==='blob' && item.mode.startsWith('100') && standalone(name)) files.push(name)
+    if(split && item.type==='tree'){
+      for(const file of await treeFiles(slug,item.sha,name+'/')) files.push(file)
+    }
+  }
+  return files
+}
+
+export async function discover(project){
+  if(local) return api({...project,action:'list'})
+  const {slug,ref}=project
+  let sha=ref
+  try{
+    if(!/^[a-f0-9]{40}$/i.test(ref)) sha=(await github(slug,'/commits/'+encodeURIComponent(ref))).sha
+    return {sha,files:await treeFiles(slug,sha)}
+  }catch(error){
+    if(!(error instanceof MetadataUnavailable) || !/^[a-z0-9_.-]+$/i.test(sha)) throw error
+    // This index may lag a moving branch. Never present it as a live Git tree.
+    try{
+      const res=await fetch('https://data.jsdelivr.com/v1/package/gh/'+slug+'@'+sha+'/flat')
+      if(!res.ok) throw error
+      const {files}=await res.json()
+      const paths=files.map(f=>f.name.replace(/^\//,'')).filter(standalone)
+      return {sha,files:paths,mirror:true}
+    }catch{throw error}
+  }
 }
 
 // Use an opaque worker entry inside the sandbox. A static import preserves
@@ -90,11 +133,11 @@ function bridge(){
   }
 }
 
-export async function prepare(project){
-  if(local) return api(project)
+export async function prepare(project,revision){
+  if(local) return api(revision ? {...project,cached:true,expected:revision} : project)
   const {slug,ref,path} = project
-  let sha=ref
-  if(!/^[a-f0-9]{40}$/i.test(ref)){
+  let sha=revision || ref
+  if(!revision && !/^[a-f0-9]{40}$/i.test(ref)){
     try{sha=(await github(slug,'/commits/'+encodeURIComponent(ref))).sha}
     catch(e){
       if(!(e instanceof MetadataUnavailable) || !/^[a-z0-9_.-]+$/i.test(ref))throw e
@@ -108,12 +151,7 @@ export async function prepare(project){
   const root = slug+'/'+sha+'/'+(dir ? dir+'/' : '')
   const response = await fetch('https://raw.githubusercontent.com/'+root+entry)
   if(file && response.status===404) throw Error('HTML file not found on this ref.')
-  if(response.status===404){
-    const tree=await github(slug,'/git/trees/'+sha+'?recursive=1')
-    const dirs=tree.tree.filter(f=>f.type==='blob' && /(^|\/)index\.html$/.test(f.path)).map(f=>f.path.slice(0,-10).replace(/\/$/,''))
-    if(!dirs.length) throw Error('No index.html found. Choose a branch with a built static site.')
-    return {dirs}
-  }
+  if(response.status===404) return {missing:true}
   if(!response.ok) throw Error('Could not read HTML ('+response.status+').')
   const base='https://cdn.jsdelivr.net/gh/'+slug+'@'+sha+'/'+(dir ? dir+'/' : '')
   const html=await response.text()
